@@ -1,25 +1,16 @@
 import React from "react";
-import { Link, useLocation } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
+import { useAuth } from "../pages/usuario/AuthContext";
 
 const NavBar = () => {
     const location = useLocation();
+    const navigate = useNavigate();
+    const { logout } = useAuth();
 
     const isActiveNavLink = (path) => {
-        /* Check if it's the dashboard page */
-
-        if (location.pathname === path) {
-            return "text-white active bg-gradient-warning";
-        }
-
-        /* Check other pages */
-
-        path = path.split("/")
-
-        if (location.pathname.includes(path)) {
-            return "text-white active bg-gradient-warning";
-        }
-
-        return "text-dark";
+        const normalized = path.startsWith("/") ? path : `/${path}`;
+        return location.pathname === normalized || (normalized !== "/" && location.pathname.startsWith(`${normalized}/`))
+            ? "text-white active bg-gradient-warning" : "text-dark";
     }
 
     return (
@@ -96,20 +87,10 @@ const NavBar = () => {
                         </Link>
                     </li>
                     <li className="nav-item">
-                        <Link className={`nav-link ${isActiveNavLink("/sign-in")}`} to={`/sign-in`}>
-                            <div className="text-center me-2 d-flex align-items-center justify-content-center">
-                                <i className="material-icons opacity-10">login</i>
-                            </div>
-                            <span className="nav-link-text ms-1">Sign In</span>
-                        </Link>
-                    </li>
-                    <li className="nav-item">
-                        <Link className={`nav-link ${isActiveNavLink("/sign-up")}`} to={`/sign-up`}>
-                            <div className="text-center me-2 d-flex align-items-center justify-content-center">
-                                <i className="material-icons opacity-10">assignment</i>
-                            </div>
-                            <span className="nav-link-text ms-1">Sign Up</span>
-                        </Link>
+                        <button type="button" className="nav-link text-dark border-0 bg-transparent w-100" onClick={() => { logout(); navigate("/sign-in", { replace: true }); }}>
+                            <i className="material-icons opacity-10">logout</i>
+                            <span className="nav-link-text ms-1">Sair</span>
+                        </button>
                     </li>
                 </ul>
             </div>

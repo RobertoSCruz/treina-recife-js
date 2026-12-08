@@ -1,70 +1,41 @@
-# Getting Started with Create React App
+# Treina Recife
 
-This project was bootstrapped with [Create React App](https://github.com/facebook/create-react-app).
+Interface React para gestão de prospects, alunos, cursos, professores e turmas.
 
-## Available Scripts
+## Requisitos e execução
 
-In the project directory, you can run:
+É necessário Node.js, npm e um backend compatível. Instale e execute:
 
-### `npm start`
+```bash
+npm ci
+npm start
+```
 
-Runs the app in the development mode.\
-Open [http://localhost:3000](http://localhost:3000) to view it in your browser.
+A aplicação estará em http://localhost:3000. Configure a origem do backend em `.env.local` (reinicie o servidor após alterar):
 
-The page will reload when you make changes.\
-You may also see any lint errors in the console.
+```dotenv
+REACT_APP_API_URL=http://localhost:8080
+```
 
-### `npm test`
+Sem configuração, é usado `http://localhost:8080/`. O navegador precisa ter acesso ao backend, que deve permitir a origem da aplicação via CORS. Em produção, use HTTPS e configure o servidor web para retornar `index.html` nas rotas do React Router.
 
-Launches the test runner in the interactive watch mode.\
-See the section about [running tests](https://facebook.github.io/create-react-app/docs/running-tests) for more information.
+## Contrato de API presumido
 
-### `npm run build`
+**Este repositório não contém o backend nem seu contrato.** Os caminhos e formatos abaixo são hipóteses de integração, não foram validados com um servidor real e podem precisar de ajustes.
 
-Builds the app for production to the `build` folder.\
-It correctly bundles React in production mode and optimizes the build for the best performance.
+- CRUD em `/api/prospect`, `/api/aluno`, `/api/curso`, `/api/professor` e `/api/turma`: GET e POST na coleção; GET, PUT e DELETE em `/{id}` quando necessário.
+- Listagens aceitam arrays ou respostas paginadas com `content` e `totalPages`, com parâmetros `page` (base zero) e `size`. A busca nas telas filtra apenas os registros da página carregada.
+- Autenticação em `/api/auth/login`, `/api/auth/register` e `/api/auth/me`; detalhes em [AUTENTICACAO.md](src/pages/usuario/AUTENTICACAO.md).
+- Campos e demais hipóteses acadêmicas estão em [GestaoAcademica.md](src/service/GestaoAcademica.md).
 
-The build is minified and the filenames include the hashes.\
-Your app is ready to be deployed!
+O servidor deve validar os dados e aplicar autenticação e autorização em todas as operações; a proteção de rotas no navegador não é uma barreira de segurança. A sessão usa `sessionStorage`, acessível por JavaScript; antes de produção avalie com o backend uma solução com cookies HttpOnly, proteção contra CSRF e política contra XSS.
 
-See the section about [deployment](https://facebook.github.io/create-react-app/docs/deployment) for more information.
+## Verificações
 
-### `npm run eject`
+```bash
+npm test -- --watchAll=false --runInBand
+npm run build
+npm audit
+```
 
-**Note: this is a one-way operation. Once you `eject`, you can't go back!**
-
-If you aren't satisfied with the build tool and configuration choices, you can `eject` at any time. This command will remove the single build dependency from your project.
-
-Instead, it will copy all the configuration files and the transitive dependencies (webpack, Babel, ESLint, etc) right into your project so you have full control over them. All of the commands except `eject` will still work, but they will point to the copied scripts so you can tweak them. At this point you're on your own.
-
-You don't have to ever use `eject`. The curated feature set is suitable for small and middle deployments, and you shouldn't feel obligated to use this feature. However we understand that this tool wouldn't be useful if you couldn't customize it when you are ready for it.
-
-## Learn More
-
-You can learn more in the [Create React App documentation](https://facebook.github.io/create-react-app/docs/getting-started).
-
-To learn React, check out the [React documentation](https://reactjs.org/).
-
-### Code Splitting
-
-This section has moved here: [https://facebook.github.io/create-react-app/docs/code-splitting](https://facebook.github.io/create-react-app/docs/code-splitting)
-
-### Analyzing the Bundle Size
-
-This section has moved here: [https://facebook.github.io/create-react-app/docs/analyzing-the-bundle-size](https://facebook.github.io/create-react-app/docs/analyzing-the-bundle-size)
-
-### Making a Progressive Web App
-
-This section has moved here: [https://facebook.github.io/create-react-app/docs/making-a-progressive-web-app](https://facebook.github.io/create-react-app/docs/making-a-progressive-web-app)
-
-### Advanced Configuration
-
-This section has moved here: [https://facebook.github.io/create-react-app/docs/advanced-configuration](https://facebook.github.io/create-react-app/docs/advanced-configuration)
-
-### Deployment
-
-This section has moved here: [https://facebook.github.io/create-react-app/docs/deployment](https://facebook.github.io/create-react-app/docs/deployment)
-
-### `npm run build` fails to minify
-
-This section has moved here: [https://facebook.github.io/create-react-app/docs/troubleshooting#npm-run-build-fails-to-minify](https://facebook.github.io/create-react-app/docs/troubleshooting#npm-run-build-fails-to-minify)
+A ferramenta Create React App e suas dependências possuem alertas de segurança; revise `npm audit` e planeje atualização ou migração antes de publicar. A correção automática com `--force` pode introduzir mudanças incompatíveis.

@@ -1,29 +1,10 @@
-import axios from "axios";
+import api from "./api";
 
-export const api = axios.create({
-    baseURL: "http://localhost:8080/",
-});
+const endpoint = "/api/prospect";
 
-export const adicionarProspect = async (url, prospect, setProspect) => {
-    const response = await api.post(url, prospect);
-    setProspect(response.data);
-};
-
-export const obterProspects = async (url, setProspects) => {
-    const response = await api.get(url);
-    setProspects(response.data.content);
-};
-
-export const obterProspectPeloId = async (url, setProspect) => {
-    const response = await api.get(url);
-    setProspect(response.data);
-};
-
-export const atualizarProspect = async (url, prospect, setProspect) => {
-    const response = await api.put(url, prospect);
-    setProspect(response.data);
-};
-
-export const deletarProspect = async (url) => {
-    await api.delete(url);
-};
+export const adicionarProspect = async (prospect) => (await api.post(endpoint, prospect)).data;
+export const obterProspects = async (page = 0, size = 10) =>
+    (await api.get(endpoint, { params: { page, size } })).data;
+export const obterProspectPeloId = async (id) => (await api.get(`${endpoint}/${encodeURIComponent(id)}`)).data;
+export const atualizarProspect = async (id, prospect) => (await api.put(`${endpoint}/${encodeURIComponent(id)}`, prospect)).data;
+export const deletarProspect = async (id) => api.delete(`${endpoint}/${encodeURIComponent(id)}`);

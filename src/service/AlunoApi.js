@@ -1,29 +1,14 @@
-import axios from "axios";
+import api from "./api";
 
-export const api = axios.create({
-    baseURL: "http://localhost:8080/",
-});
-
-export const adicionarAluno = async (url, aluno, setAluno) => {
-    const response = await api.post(url, aluno);
-    setAluno(response.data);
+export const adicionarAluno = async (aluno) => (await api.post("/api/aluno", aluno)).data;
+export const obterAlunos = async (page = 0, size = 10) => {
+    const { data } = await api.get("/api/aluno", { params: { page, size } });
+    if (Array.isArray(data)) return { alunos: data, totalPages: null };
+    if (Array.isArray(data?.content) && Number.isInteger(data.totalPages) && data.totalPages >= 0) {
+        return { alunos: data.content, totalPages: data.totalPages };
+    }
+    throw new Error("Resposta inválida ao carregar alunos.");
 };
-
-export const obterAlunos = async (url, setAluno) => {
-    const response = await api.get(url);
-    setAluno(response.data.content);
-};
-
-export const obterAlunoPeloId = async (url, setAluno) => {
-    const response = await api.get(url);
-    setAluno(response.data);
-};
-
-export const atualizarAluno = async (url, aluno, setAluno) => {
-    const response = await api.put(url, aluno);
-    setAluno(response.data);
-};
-
-export const deletarAluno = async (url) => {
-    await api.delete(url);
-};
+export const obterAlunoPeloId = async (id) => (await api.get(`/api/aluno/${encodeURIComponent(id)}`)).data;
+export const atualizarAluno = async (id, aluno) => (await api.put(`/api/aluno/${encodeURIComponent(id)}`, aluno)).data;
+export const deletarAluno = async (id) => { await api.delete(`/api/aluno/${encodeURIComponent(id)}`); };

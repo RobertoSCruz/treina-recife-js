@@ -1,214 +1,91 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { useProspect } from "../../hooks/useProspect";
 import { adicionarProspect, atualizarProspect, deletarProspect } from "../../service/ProspectApi";
-import { formatDate } from "../../helper/index";
+
+const campos = [
+    ["nome", "Nome", "text"], ["email", "E-mail", "email"],
+    ["telefone", "Telefone", "tel"], ["dataCadastro", "Data de Cadastro", "date"],
+    ["status", "Status", "text"], ["dataNovoContato", "Data de Novo Contato", "date"],
+    ["observacoes", "Observações", "textarea"]
+];
 
 const ProspectsEditor = ({ novo }) => {
-    const [editavel, setEditavel] = useState(novo ? true : false);
-
     const { id } = useParams();
-    const [prospect, setProspect] = useProspect(id);
+    const navigate = useNavigate();
+    const [prospect, setProspect, loading, loadError] = useProspect(novo ? undefined : id);
+    const [draft, setDraft] = useState(prospect);
+    const [editavel, setEditavel] = useState(Boolean(novo));
+    const [saving, setSaving] = useState(false);
+    const [error, setError] = useState("");
 
-    let navigate = useNavigate();
+    useEffect(() => { setDraft(prospect); }, [prospect]);
+    useEffect(() => { setEditavel(Boolean(novo)); setError(""); }, [id, novo]);
 
-    const handleClickOnEditar = () => {
-        setEditavel(true)
-    }
+    const cancelar = () => {
+        if (novo) navigate("/prospects");
+        else { setDraft(prospect); setEditavel(false); setError(""); }
+    };
 
-    const handleClickOnCancelar = () => {
-        setEditavel(false)
-    }
+    const salvar = async (event) => {
+        event.preventDefault();
+        if (!draft.nome || !draft.nome.trim()) { setError("Informe o nome."); return; }
+        setSaving(true);
+        setError("");
+        try {
+            const dados = { ...draft, nome: draft.nome.trim() };
+            if (novo) {
+                await adicionarProspect(dados);
+                navigate("/prospects");
+            } else {
+                const resultado = await atualizarProspect(id, dados);
+                setProspect({ ...dados, ...(resultado || {}) });
+                setEditavel(false);
+            }
+        } catch (e) { setError("Não foi possível salvar o prospect. Tente novamente."); }
+        finally { setSaving(false); }
+    };
 
-    const handleClickOnSalvar = async () => {
-        setEditavel(false)
-        setProspect(prospect)
-
-        if (novo) {
-            await adicionarProspect("/prospect", prospect, setProspect);
-        } else {
-            await atualizarProspect(`/prospects/${id}`, prospect, setProspect);
-        }
-    }
-
-    const handleClickOnDeletar = async () => {
-        await deletarProspect(`/prospect/${id}`);
-        navigate("/prospect");
-    }
+    const excluir = async () => {
+        if (!window.confirm("Deseja excluir este prospect?")) return;
+        setSaving(true);
+        setError("");
+        try { await deletarProspect(id); navigate("/prospects"); }
+        catch (e) { setError("Não foi possível excluir o prospect. Tente novamente."); }
+        finally { setSaving(false); }
+    };
 
     return (
-        <div className="main-content position-relative max-height-vh-100 h-100">
+        <main className="main-content position-relative max-height-vh-100 h-100">
             <div className="container-fluid px-2 px-md-4">
-                <div className="page-header min-height-100 border-radius-xl mt-4">
-                    <span className="mask bg-gradient-warning opacity-6"></span>
-                </div>
-
+                <div className="page-header min-height-100 border-radius-xl mt-4"><span className="mask bg-gradient-warning opacity-6" /></div>
                 <div className="card card-body mx-3 mx-md-4 mt-n6">
-                    <div className="row gx-10 mt-2">
-                        <div className="col-4 my-sm-auto ms-sm-3 me-sm-0 mt-3">
-                            <Link to={`/prospect`}>
-                                <button type="button" className="btn bg-gradient-warning btn-tooltip px-3 me-3" onClick={handleClickOnCancelar}
-                                    data-bs-toggle="tooltip" data-bs-placement="bottom" title="Voltar">
-                                    <i className="material-icons opacity-10">arrow_back</i>
-                                </button>
-                            </Link>
+                    <div><Link to="/prospects" className="btn bg-gradient-warning">Voltar</Link></div>
+                    {loading && <p role="status">Carregando prospect...</p>}
+                    {loadError && <p role="alert" className="text-danger">{loadError}</p>}
+                    {error && <p role="alert" className="text-danger">{error}</p>}
+                    {!loading && !loadError && <form onSubmit={salvar}>
+                        {editavel ? <>
+                            <button type="submit" className="btn bg-gradient-warning me-2" disabled={saving}>{saving ? "Salvando..." : "Salvar"}</button>
+                            <button type="button" className="btn bg-gradient-warning" onClick={cancelar} disabled={saving}>Cancelar</button>
+                        </> : <>
+                            <button type="button" className="btn bg-gradient-warning me-2" onClick={() => setEditavel(true)} disabled={saving}>Editar</button>
+                            <button type="button" className="btn bg-gradient-warning" onClick={excluir} disabled={saving}>{saving ? "Excluindo..." : "Excluir"}</button>
+                        </>}
+                        <div className="col-12 col-md-8">
+                            {campos.map(([name, label, type]) => <div className="my-3" key={name}>
+                                <label htmlFor={name} className="text-dark fw-bold">{label}</label>
+                                {editavel ? <div className="input-group input-group-outline">
+                                    {type === "textarea" ? <textarea id={name} className="form-control" value={draft[name] ?? ""} onChange={(e) => setDraft({ ...draft, [name]: e.target.value })} /> :
+                                        <input id={name} type={type} className="form-control" required={name === "nome"} value={type === "date" ? (draft[name] || "").slice(0, 10) : (draft[name] ?? "")} onChange={(e) => setDraft({ ...draft, [name]: e.target.value })} />}
+                                </div> : <p>{prospect[name] || "—"}</p>}
+                            </div>)}
                         </div>
-
-                        <div className="col-4 my-sm-auto ms-sm-auto me-sm-0 mt-3">
-                            {
-                                editavel ? (
-                                    <button type="button" className="btn bg-gradient-warning btn-tooltip px-3 me-3" onClick={handleClickOnSalvar}
-                                        data-bs-toggle="tooltip" data-bs-placement="bottom" title="Salvar">
-                                        <i className="material-icons opacity-10">save</i>
-                                    </button>
-                                ) : (
-                                    <button type="button" className="btn bg-gradient-warning btn-tooltip px-3 me-3" onClick={handleClickOnEditar}
-                                        data-bs-toggle="tooltip" data-bs-placement="bottom" title="Editar">
-                                        <i className="material-icons opacity-10">edit</i>
-                                    </button>
-                                )
-                            }
-
-                            {
-                                editavel ? (
-                                    <button type="button" className="btn bg-gradient-warning btn-tooltip px-3 me-3" onClick={handleClickOnCancelar}
-                                        data-bs-toggle="tooltip" data-bs-placement="bottom" title="Cancelar">
-                                        <i className="material-icons opacity-10">cancel</i>
-                                    </button>
-                                ) : (
-                                    <button type="button" className="btn bg-gradient-warning btn-tooltip px-3 me-3" onClick={handleClickOnDeletar}
-                                        data-bs-toggle="tooltip" data-bs-placement="bottom" title="Deletar">
-                                        <i className="material-icons opacity-10">delete</i>
-                                    </button>
-                                )
-                            }
-                        </div>
-                    </div>
-
-                    <div className="row">
-                        <div className="row">
-                            <form className="form-floating">
-                                <div className="col-12 col-xl-12">
-                                    <div className="card card-plain h-100">
-                                        <div className="card-body p-3">
-                                            <div className="col-8 my-auto">
-                                                <ul className="list-group">
-                                                    <li className="list-group-item border-0 ps-0 text-sm">
-                                                        <strong className="text-dark">Nome:</strong>
-                                                        {
-                                                            editavel ? (
-                                                                <>
-                                                                    <div className="input-group input-group-outline my-2">
-                                                                        <input type="text" className="form-control" defaultValue={prospect.nome} onChange={(event) => (prospect.nome = event.target.value)} />
-                                                                    </div>
-                                                                </>
-                                                            ) : (
-                                                                <>&nbsp; {prospect.nome}</>
-                                                            )
-                                                        }
-                                                    </li>
-
-                                                    <li className="list-group-item border-0 ps-0 text-sm">
-                                                        <strong className="text-dark">E-mail:</strong>
-                                                        {
-                                                            editavel ? (
-                                                                <>
-                                                                    <div className="input-group input-group-outline my-2">
-                                                                        <input type="email" className="form-control" defaultValue={prospect.email} onChange={(event) => (prospect.email = event.target.value)} />
-                                                                    </div>
-                                                                </>
-                                                            ) : (
-                                                                <>&nbsp; {prospect.email}</>
-                                                            )
-                                                        }
-                                                    </li>
-
-                                                    <li className="list-group-item border-0 ps-0 text-sm">
-                                                        <strong className="text-dark">Telefone:</strong>
-                                                        {
-                                                            editavel ? (
-                                                                <>
-                                                                    <div className="input-group input-group-outline my-2">
-                                                                        <input type="text" className="form-control" defaultValue={prospect.telefone} onChange={(event) => (prospect.telefone = event.target.value)} />
-                                                                    </div>
-                                                                </>
-                                                            ) : (
-                                                                <>&nbsp; {prospect.telefone}</>
-                                                            )
-                                                        }
-                                                    </li>
-
-                                                    <li className="list-group-item border-0 ps-0 text-sm">
-                                                        <strong className="text-dark">Data de Cadastro:</strong>
-                                                        {
-                                                            editavel ? (
-                                                                <>
-                                                                    <div className="input-group input-group-outline my-2">
-                                                                        <input type="date" className="form-control" defaultValue={formatDate(prospect.dataCadastro)} onChange={(event) => (prospect.dataCadastro = event.target.value)} />
-                                                                    </div>
-                                                                </>
-                                                            ) : (
-                                                                <>&nbsp; {formatDate(prospect.dataCadastro)}</>
-                                                            )
-                                                        }
-                                                    </li>
-
-                                                    <li className="list-group-item border-0 ps-0 text-sm">
-                                                        <strong className="text-dark">Status:</strong>
-                                                        {
-                                                            editavel ? (
-                                                                <>
-                                                                    <div className="input-group input-group-outline my-2">
-                                                                        <input type="text" className="form-control" defaultValue={prospect.status} onChange={(event) => (prospect.status = event.target.value)} />
-                                                                    </div>
-                                                                </>
-                                                            ) : (
-                                                                <>&nbsp; {prospect.status}</>
-                                                            )
-                                                        }
-                                                    </li>
-
-                                                    <li className="list-group-item border-0 ps-0 text-sm">
-                                                        <strong className="text-dark">Data de Novo Contato:</strong>
-                                                        {
-                                                            editavel ? (
-                                                                <>
-                                                                    <div className="input-group input-group-outline my-2">
-                                                                        <input type="date" className="form-control" defaultValue={formatDate(prospect.dataNovoContato)} onChange={(event) => (prospect.dataNovoContato = event.target.value)} />
-                                                                    </div>
-                                                                </>
-                                                            ) : (
-                                                                <>&nbsp; {formatDate(prospect.dataNovoContato)}</>
-                                                            )
-                                                        }
-                                                    </li>
-
-                                                    <li className="list-group-item border-0 ps-0 text-sm">
-                                                        <strong className="text-dark">Observações:</strong>
-                                                        {
-                                                            editavel ? (
-                                                                <>
-                                                                    <div className="input-group input-group-outline my-2">
-                                                                        <textarea type="text" className="form-control" defaultValue={prospect.observacoes} onChange={(event) => (prospect.observacoes = event.target.value)} />
-                                                                    </div>
-                                                                </>
-                                                            ) : (
-                                                                <>&nbsp; {prospect.observacoes}</>
-                                                            )
-                                                        }
-                                                    </li>
-                                                </ul>
-                                            </div>
-                                        </div>
-                                    </div>
-                                </div>
-                            </form>
-                        </div>
-                    </div>
+                    </form>}
                 </div>
             </div>
-        </div>
-    )
-}
+        </main>
+    );
+};
 
 export default ProspectsEditor;

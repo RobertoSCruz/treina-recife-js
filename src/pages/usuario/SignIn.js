@@ -1,50 +1,31 @@
-import React from "react";
-import { Link } from "react-router-dom";
+import React, { useState } from "react";
+import { Link, Navigate, useLocation, useNavigate } from "react-router-dom";
+import { useAuth } from "./AuthContext";
 
 const SignIn = () => {
-    return (
-        <main className="main-content  mt-0">
-            <div className="page-header align-items-start min-vh-100">
-                <span className="mask bg-gradient-dark opacity-6"></span>
-                <div className="container my-auto">
-                    <div className="row">
-                        <div className="col-lg-4 col-md-8 col-12 mx-auto">
-                            <div className="card z-index-0 fadeIn3 fadeInBottom">
-                                <div className="card-header p-0 position-relative mt-n4 mx-3 z-index-2">
-                                    <div className="text-center bg-gradient-light shadow-secondary border-radius-lg py-3 pe-1">
-                                        <img src={require("../../assets/img/treina_recife_logo.png")} className="navbar-brand-img h-100" width="50%" alt="treina_recife_logo" />
-                                    </div>
-                                </div>
-                                <div className="card-body">
-                                    <form className="text-start">
-                                        <div className="input-group input-group-outline my-3">
-                                            <label className="form-label">E-mail</label>
-                                            <input type="email" className="form-control" />
-                                        </div>
-                                        <div className="input-group input-group-outline mb-3">
-                                            <label className="form-label">Senha</label>
-                                            <input type="password" className="form-control" />
-                                        </div>
-                                        <div className="form-check form-switch d-flex align-items-center mb-3">
-                                            <input className="form-check-input" type="checkbox" id="rememberMe" checked />
-                                            <label className="form-check-label mb-0 ms-3" for="rememberMe">Manter conectado</label>
-                                        </div>
-                                        <div className="text-center">
-                                            <button type="button" className="btn bg-gradient-warning w-100 my-4 mb-2">Sign in</button>
-                                        </div>
-                                        <p className="mt-4 text-sm text-center">
-                                            Não possui uma conta?&nbsp;
-                                            <Link to={`/sign-up`} className="text-warning text-gradient font-weight-bold">Cadastre-se!</Link>
-                                        </p>
-                                    </form>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </main>
-    )
-}
-
+    const { user, loading, login } = useAuth();
+    const [email, setEmail] = useState("");
+    const [senha, setSenha] = useState("");
+    const [error, setError] = useState("");
+    const [busy, setBusy] = useState(false);
+    const navigate = useNavigate();
+    const location = useLocation();
+    const from = location.state?.from;
+    const destination = from?.pathname ? `${from.pathname}${from.search || ""}${from.hash || ""}` : "/";
+    if (user && !loading) return <Navigate to={destination} replace />;
+    const submit = async event => {
+        event.preventDefault(); setBusy(true); setError("");
+        try { await login({ email, senha }); navigate(destination, { replace: true }); }
+        catch (err) { setError(err.response?.data?.message || err.message || "Não foi possível entrar."); }
+        finally { setBusy(false); }
+    };
+    return <main className="container py-5"><div className="card mx-auto p-4" style={{ maxWidth: 450 }}>
+        <h1>Entrar</h1><form onSubmit={submit}>
+            <label htmlFor="login-email">E-mail</label><input id="login-email" className="form-control border p-2 mb-3" type="email" autoComplete="email" required value={email} onChange={e => setEmail(e.target.value)} />
+            <label htmlFor="login-senha">Senha</label><input id="login-senha" className="form-control border p-2 mb-3" type="password" autoComplete="current-password" required value={senha} onChange={e => setSenha(e.target.value)} />
+            {error && <p role="alert">{error}</p>}
+            <button className="btn bg-gradient-warning" disabled={busy}>{busy ? "Entrando..." : "Entrar"}</button>
+        </form><p>Não possui conta? <Link to="/sign-up">Cadastre-se</Link></p>
+    </div></main>;
+};
 export default SignIn;

@@ -1,99 +1,73 @@
 import React, { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import SearchBar from "../../components/SearchBar";
-import { formatDate } from "../../helper";
 import { obterAlunos } from "../../service/AlunoApi";
+
+const dataExibicao = (valor) => {
+    if (!valor) return "—";
+    const data = String(valor).slice(0, 10);
+    const partes = /^(\d{4})-(\d{2})-(\d{2})$/.exec(data);
+    return partes ? `${partes[3]}/${partes[2]}/${partes[1]}` : data;
+};
 
 const Alunos = () => {
     const [alunos, setAlunos] = useState([]);
+    const [busca, setBusca] = useState("");
+    const [carregando, setCarregando] = useState(true);
+    const [erro, setErro] = useState("");
+    const [tentativa, setTentativa] = useState(0);
+    const [pagina, setPagina] = useState(0);
+    const [totalPaginas, setTotalPaginas] = useState(null);
+    const tamanhoPagina = 10;
 
     useEffect(() => {
-        obterAlunos("/api/aluno", setAlunos);
-    }, []);
+        let ativo = true;
+        setCarregando(true); setErro("");
+        obterAlunos(pagina, tamanhoPagina).then((dados) => {
+            if (!ativo) return;
+            if (dados.totalPages !== null && pagina > 0 && pagina >= dados.totalPages) {
+                setPagina(Math.max(0, dados.totalPages - 1));
+                return;
+            }
+            setAlunos(dados.alunos);
+            setTotalPaginas(dados.totalPages);
+        }).catch(() => { if (ativo) setErro("Não foi possível carregar os alunos."); })
+            .finally(() => { if (ativo) setCarregando(false); });
+        return () => { ativo = false; };
+    }, [pagina, tentativa]);
 
-    return (
-        <main className="main-content position-relative max-height-vh-100 h-100 border-radius-lg ">
-            <div className="container-fluid py-4">
-                <div className="row">
-                    <div className="col-12">
-                        <div className="card my-4">
-                            <div className="card-header p-0 position-relative mt-n4 mx-3 z-index-2">
-                                <div className="bg-gradient-warning shadow-primary border-radius-lg pt-4 pb-3">
-                                    <h6 className="text-white text-capitalize ps-3">alunos</h6>
-                                </div>
-                            </div>
+    const termo = busca.trim().toLocaleLowerCase();
+    const filtrados = alunos.filter((aluno) => [aluno.nome, aluno.email, aluno.telefone, aluno.status]
+        .some((valor) => String(valor ?? "").toLocaleLowerCase().includes(termo)));
 
-                            <div className="ms-3 me-4">
-                                <div className="row">
-                                    <div className="col-11 pe-2">
-                                        <SearchBar />
-                                    </div>
-                                    <div className="col-1 ps-2">
-                                        <Link to={`/aluno/novo`}>
-                                            <button type="button" className="btn btn-warning mt-4 ms-0"><i className="material-icons opacity-10">add_box</i></button>
-                                        </Link>
-                                    </div>
-                                </div>
-                            </div>
-
-                            <div className="card-body px-0 pb-2">
-                                <div className="table-responsive p-0">
-                                    <table className="table align-items-center mb-0">
-                                        <thead>
-                                            <tr>
-                                                <th className="text-uppercase text-secondary text-xxs font-weight-bolder opacity-7">Nome</th>
-                                                <th className="text-uppercase text-secondary text-xxs font-weight-bolder opacity-7 ps-2">Telefone</th>
-                                                <th className="text-uppercase text-secondary text-xxs font-weight-bolder opacity-7 ps-2">Data de Cadastro</th>
-                                                <th className="text-uppercase text-secondary text-xxs font-weight-bolder opacity-7 ps-2">Status</th>
-                                                <th className="text-uppercase text-secondary text-xxs font-weight-bolder opacity-7 ps-2">Novo Contato</th>
-                                                <th className="text-secondary opacity-7"></th>
-                                            </tr>
-                                        </thead>
-                                        <tbody>
-                                            {
-                                                alunos?.map((aluno, index) => {
-                                                    return (
-                                                        <tr key={index}>
-                                                            <td className="col-3">
-                                                                <div className="d-flex px-2 py-1">
-                                                                    <div className="d-flex flex-column justify-content-center ps-2">
-                                                                        <Link to={`/alunos/${aluno.id}`} className="text-secondary"><h6 className="mb-0 text-sm">{aluno.nome}</h6></Link>
-                                                                        <p className="text-xs text-secondary mb-0">{aluno.email}</p>
-                                                                    </div>
-                                                                </div>
-                                                            </td>
-                                                            <td className="col-2">
-                                                                <p className="text-xs text-secondary mb-0">{aluno.telefone}</p>
-                                                            </td>
-                                                            <td className="col-2">
-                                                                <p className="text-xs text-secondary mb-0">{formatDate(aluno.dataCadastro, "/")}</p>
-                                                            </td>
-                                                            <td className="col-2">
-                                                                <p className="text-xs font-weight-bold mb-0">{aluno.status}</p>
-                                                            </td>
-                                                            <td className="col-2">
-                                                                <p className="text-xs text-secondary mb-0">{formatDate(aluno.dataNovoContato, "/")}</p>
-                                                            </td>
-                                                            <td className="col-1 align-middle">
-                                                                <Link to={`/alunos/${aluno.id}`} className="text-secondary font-weight-bold text-xs pe-3 btn-tooltip"
-                                                                    data-bs-toggle="tooltip" data-bs-placement="bottom" title="Ver detalhes">
-                                                                    <i className="material-icons opacity-10">read_more</i>
-                                                                </Link>
-                                                            </td>
-                                                        </tr>
-                                                    )   
-                                                })
-                                            }
-                                        </tbody>
-                                    </table>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                </div>
+    return <main className="main-content position-relative max-height-vh-100 h-100 border-radius-lg">
+        <div className="container-fluid py-4"><div className="card my-4">
+            <div className="card-header p-0 position-relative mt-n4 mx-3 z-index-2">
+                <div className="bg-gradient-warning shadow-primary border-radius-lg pt-4 pb-3"><h1 className="h6 text-white ps-3">Alunos</h1></div>
             </div>
-        </main>
-    )
-}
+            <div className="m-3">
+                <label htmlFor="busca-alunos">Buscar alunos</label>
+                <p className="text-sm mb-0">A busca filtra apenas os alunos da página atual.</p>
+                <div className="input-group input-group-outline my-2"><input id="busca-alunos" className="form-control" value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Nome, e-mail, telefone ou status" /></div>
+                <Link to="/alunos/novo" className="btn btn-warning">Novo aluno</Link>
+            </div>
+            {carregando && <p className="mx-3" role="status">Carregando alunos...</p>}
+            {erro && <div className="mx-3" role="alert"><p className="text-danger">{erro}</p><button className="btn btn-outline-warning" onClick={() => setTentativa((valor) => valor + 1)}>Tentar novamente</button></div>}
+            {!carregando && !erro && (filtrados.length === 0 ? <p className="mx-3">{termo ? "Nenhum aluno encontrado nesta página para esta busca." : "Nenhum aluno nesta página."}</p> :
+                <div className="table-responsive"><table className="table align-items-center mb-0">
+                    <thead><tr>{["Nome", "Telefone", "Data de Cadastro", "Status", "Novo Contato", "Ações"].map((titulo) => <th key={titulo} className="text-uppercase text-secondary text-xxs font-weight-bolder">{titulo}</th>)}</tr></thead>
+                    <tbody>{filtrados.map((aluno) => <tr key={aluno.id}>
+                        <td><Link to={`/alunos/${aluno.id}`}>{aluno.nome}</Link><p className="text-xs mb-0">{aluno.email}</p></td>
+                        <td>{aluno.telefone || "—"}</td><td>{dataExibicao(aluno.dataCadastro)}</td><td>{aluno.status || "—"}</td><td>{dataExibicao(aluno.dataNovoContato)}</td>
+                        <td><Link to={`/alunos/${aluno.id}`}>Ver detalhes</Link></td>
+                    </tr>)}</tbody>
+                </table></div>)}
+            {!carregando && !erro && totalPaginas !== null && totalPaginas > 0 && <nav className="m-3" aria-label="Paginação de alunos">
+                <button type="button" className="btn btn-outline-warning me-2" disabled={pagina === 0} onClick={() => setPagina((valor) => valor - 1)}>Anterior</button>
+                <span className="me-2">Página {pagina + 1} de {totalPaginas}</span>
+                <button type="button" className="btn btn-outline-warning" disabled={pagina + 1 >= totalPaginas} onClick={() => setPagina((valor) => valor + 1)}>Próxima</button>
+            </nav>}
+        </div></div>
+    </main>;
+};
 
 export default Alunos;
